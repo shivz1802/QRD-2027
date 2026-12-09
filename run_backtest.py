@@ -1,6 +1,8 @@
 """End-to-end driver: data -> backtest -> robustness -> tables -> figures -> summary."""
 from __future__ import annotations
 
+import importlib.metadata
+import json
 import logging
 import pickle
 import sys
@@ -14,8 +16,8 @@ import generate_figures
 import generate_tables
 import robustness
 from backtest import Backtest
-from data_loader import (load_india_vix, load_index, load_membership, load_prices, membership_mask,
-                         validate_membership)
+from data_loader import (download_info, load_india_vix, load_index, load_membership, load_prices,
+                         membership_mask, price_fingerprint, validate_membership)
 from strategies import AGGRESSIVE, ROBUST
 
 
@@ -54,6 +56,23 @@ def save_csvs(res: dict) -> None:
         res["boot_fallbacks"].to_csv(out / "bootstrap_fallbacks.csv")
 
 
+def _version(package: str) -> str | None:
+    try:
+        return importlib.metadata.version(package)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def write_data_manifest(prices: pd.DataFrame) -> str:
+    """Record the price data and library versions behind these results; returns the data hash."""
+    info = price_fingerprint(prices)
+    info["download"] = download_info()
+    info["python"] = sys.version.split()[0]
+    info["packages"] = {p: _version(p) for p in ("numpy", "pandas", "scipy", "scikit-learn", "yfinance")}
+    (cfg.RESULTS_DIR / "data_manifest.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
+    return info["sha256"]
+
+
 def main() -> None:
     setup_logging()
     log = logging.getLogger("run_backtest")
@@ -64,6 +83,7 @@ def main() -> None:
     india_vix = load_india_vix()
     log.info("Universe %s | prices: %d days x %d tickers (%s to %s)", cfg.UNIVERSE, *prices.shape,
              prices.index.min().date(), prices.index.max().date())
+    log.info("Price data fingerprint %s (results/data_manifest.json)", write_data_manifest(prices)[:12])
 
     members = None
     if cfg.PIT:

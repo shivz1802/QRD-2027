@@ -1,6 +1,8 @@
 """Download, clean and cache Nifty 50 / Nifty 100 price data from Yahoo Finance."""
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 
 import numpy as np
@@ -123,6 +125,9 @@ def load_prices(force_download: bool = False) -> pd.DataFrame:
         if prices.empty:
             raise RuntimeError("Price download returned no data.")
         prices.to_parquet(cfg.PRICES_CACHE)
+        cfg.PRICES_MANIFEST.write_text(json.dumps({
+            "downloaded_utc": pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds"),
+            "source": "Yahoo Finance via yfinance, auto_adjust=True"}, indent=1), encoding="utf-8")
     prices = clean_prices(prices.loc[cfg.START_DATE: cfg.END_DATE])
     if cfg.BALANCED:
         keep = prices.loc[:cfg.BALANCED_CUTOFF].notna().any()
@@ -130,6 +135,30 @@ def load_prices(force_download: bool = False) -> pd.DataFrame:
                  int(keep.sum()), len(keep), cfg.BALANCED_CUTOFF)
         prices = prices.loc[:, keep]
     return prices
+
+
+def download_info() -> dict | None:
+    """When and where the cached prices were downloaded; None for a cache older than this record."""
+    if not cfg.PRICES_MANIFEST.exists():
+        return None
+    return json.loads(cfg.PRICES_MANIFEST.read_text(encoding="utf-8"))
+
+
+def price_fingerprint(prices: pd.DataFrame) -> dict:
+    """Identify a price panel: SHA-256 of its dates, tickers and values, and each ticker's span.
+
+    Yahoo revises adjusted history, so two downloads of the same tickers can differ; equal hashes
+    mean two runs used identical prices. Column order does not change the hash.
+    """
+    p = prices.sort_index(axis=1)
+    h = hashlib.sha256()
+    h.update(p.index.values.astype("datetime64[ns]").astype(np.int64).tobytes())
+    h.update(",".join(map(str, p.columns)).encode())
+    h.update(np.nan_to_num(p.to_numpy(dtype=float), nan=-1.0).tobytes())   # prices > 0: −1 marks NaN
+    spans = {str(t): [str(s.first_valid_index().date()), str(s.last_valid_index().date())]
+             for t, s in p.items() if s.notna().any()}
+    return {"sha256": h.hexdigest(), "start": str(p.index.min().date()), "end": str(p.index.max().date()),
+            "days": int(p.shape[0]), "tickers": int(p.shape[1]), "ticker_spans": spans}
 
 
 def load_index(force_download: bool = False) -> pd.Series:

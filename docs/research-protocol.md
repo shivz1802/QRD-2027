@@ -24,6 +24,7 @@ a reported number.
 | `test_percentile_rank_midrank` | Gate-P uses mid-ranks; empty history → 0.5 |
 | `test_stationary_bootstrap_indices` | Indices in range; block continuation ≈ 1 − 1/block |
 | `test_disagreement_decomposition` | Proposition 1: E[D²] = signal + V |
+| `test_data_manifest.py` | The price hash ignores column order but changes with any revised or missing price; a download records its date; each run writes the manifest |
 | `test_extensions.py` | EWMA and band never increase δ's total variation; flat cost vectors reproduce the default simulation exactly; κ = 1 is Gate-R; the risk-free rate for month m is the one known at its start |
 | `test_gmv_disagreement_equals_excess_variance` | Proposition 3(a): ‖w_GMV − w_R‖²_Σ = σ²_R − σ²_GMV |
 | `test_scale_invariance`, `test_ratio_gate_scale_invariant` | Scaling returns by s leaves weights and δ unchanged |

@@ -29,6 +29,7 @@ for _d in (DATA_DIR, RESULTS_DIR, FIGURES_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 PRICES_CACHE = _PRICE_DIR / f"{UNIVERSE}_prices.parquet"
+PRICES_MANIFEST = PRICES_CACHE.with_suffix(".json")   # when the cached prices were downloaded
 INDEX_CACHE = ROOT / "data" / "nifty50_index.parquet"
 INDIA_VIX_CACHE = ROOT / "data" / "india_vix.parquet"
 WEIGHTS_CACHE = DATA_DIR / "weights_cache.pkl"

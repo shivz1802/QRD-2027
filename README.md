@@ -71,7 +71,10 @@ First run downloads prices from Yahoo into `data/` (git-ignored) and caches weig
 bootstrap resamples; delete the cache only when its inputs change (see [docs/architecture.md](docs/architecture.md)).
 
 Outputs: tables in `results/` (`results/nifty100/` for the second universe), figures in
-`figures/` (`figures/nifty100/`), Monte Carlo tables A–C in `results/`. To rebuild tables and
+`figures/` (`figures/nifty100/`), Monte Carlo tables A–C in `results/`. Each run also writes
+`results/data_manifest.json`: a SHA-256 of the price panel, each ticker's date span, the download
+date and the library versions. Yahoo revises adjusted prices, so two runs used the same data only
+if their hashes match. To rebuild tables and
 figures from the saved pickle without re-running the backtest or Monte Carlo:
 ```bash
 python generate_tables.py
